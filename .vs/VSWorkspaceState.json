@@ -1,0 +1,16 @@
+{
+  "ExpandedNodes": [
+    "",
+    "\\MAI_Losts",
+    "\\MAI_Losts\\MyProject_API",
+    "\\MAI_Losts\\MyProject_API\\Controllers",
+    "\\MAI_Losts\\MyProject_Applications",
+    "\\MAI_Losts\\MyProject_Applications\\EntitiesDTO",
+    "\\MAI_Losts\\MyProject_Domain",
+    "\\MAI_Losts\\MyProject_Domain\\Entities",
+    "\\MAI_Losts\\MyProject_Infrastructure",
+    "\\MAI_Losts\\MyProject_Infrastructure\\Data",
+    "\\MAI_Losts\\MyProject_Infrastructure\\Migrations"
+  ],
+  "PreviewInSolutionExplorer": false
+}
