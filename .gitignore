@@ -1,16 +1,12 @@
-# Игнорировать служебные папки Visual Studio
 .vs/
 *.suo
 *.user
 *.userosscache
 *.sln.docstates
-
-# Игнорировать папки сборки и временные файлы
 bin/
 obj/
 *.dll
 *.exe
-
-# Игнорировать файлы баз данных
 *.mdf
 *.ldf
+MyProject_Applications/
