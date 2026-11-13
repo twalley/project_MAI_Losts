@@ -10,3 +10,24 @@ obj/
 *.mdf
 *.ldf
 MyProject_Applications/
+
+# Секреты и локальные настройки (на всякий случай)
+secrets.json
+appsettings.*.Local.json
+.env
+*.env
+
+# Загруженные пользователями файлы и модели нейросетей (на будущее)
+**/wwwroot/uploads/
+*.onnx
+
+# Настройки других редакторов
+.vscode/
+.idea/
+
+# Файлы и бэкапы баз данных
+*.ndf
+*.bak
+*.db
+*.sqlite
+*.sqlite3

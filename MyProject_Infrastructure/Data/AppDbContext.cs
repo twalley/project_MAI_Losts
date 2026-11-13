@@ -15,27 +15,68 @@ namespace MAI_Losts_Infrastructure.Data
         // Настройка моделей
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            // Настройки отдельных таблиц
+            // <-- Юзеры -->
             modelBuilder.Entity<User>(entity =>
             {
-                // <-- Настройки объекта -->
-                entity.HasKey(user => user.UserId); // Айдишник юзера (Так же задаёт таблице пронумерованный вид типо как "1 Паша" 1 - айдишник юзера; Паша - имя юзера. Если добавится второй пользователь то у него айдишник будет 2 тоесть будет чтото типо 2 Нагибатор)
+                // Айдишник юзера
+                entity.HasKey(user => user.UserId);
+                entity.Property(user => user.UserId).ValueGeneratedOnAdd();
 
-                entity.Property(user => user.UserName).IsRequired().HasMaxLength(20); // Юзернейм (ограничен 20 символами(HasMaxLength) и обязательно должен быть(IsRequired))
-                
-                entity.Property(user => user.Password).IsRequired().HasMaxLength(100); // Пароль (ограничен 100 символами(HasMaxLength) и обязательно должен быть(IsRequired))
+                // Юзернейм: обязателен, до 20 символов
+                entity.Property(user => user.UserName).IsRequired().HasMaxLength(20);
+                entity.HasIndex(user => user.UserName);
+
+                // Почта: обязательна, до 100 символов, повторяться не может
+                entity.Property(user => user.Email).IsRequired().HasMaxLength(100);
+                entity.HasIndex(user => user.Email).IsUnique();
+
+                // Хеш пароля: обязателен, 256 символов с запасом под любой алгоритм хеширования
+                entity.Property(user => user.PasswordHash).IsRequired().HasMaxLength(256);
+
+                // Роль хранится в базе строкой ("User" / "Admin"), а не числом
+                entity.Property(user => user.Role).HasConversion<string>().HasMaxLength(20);
+
+                entity.Property(user => user.CreatedAt).IsRequired();
             });
 
+            // <-- Посты -->
             modelBuilder.Entity<Post>(entity =>
             {
-                entity.HasKey(post => post.PostId); // Айдишник поста(таже тема как и с айдишником юзера)
+                // Айдишник поста
+                entity.HasKey(post => post.PostId);
+                entity.Property(post => post.PostId).ValueGeneratedOnAdd();
 
-                // Айдишник опубликовавшего юзера
+                // Связь с автором: у юзера много постов, при удалении юзера удаляются и его посты
                 entity.HasOne(post => post.User)
                       .WithMany(user => user.Posts)
-                      .HasForeignKey(post => post.PostedUserId);
-                
-                entity.Property(post => post.PostContent).IsRequired().HasMaxLength(500); // Контент содержащийся в посте. Ограничение 500 символов и обязательно
+                      .HasForeignKey(post => post.PostedUserId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                // Тип (потерял / нашёл), категория и статус хранятся строками
+                entity.Property(post => post.Type).HasConversion<string>().HasMaxLength(20);
+                entity.Property(post => post.Category).HasConversion<string>().HasMaxLength(20);
+                entity.Property(post => post.Status).HasConversion<string>().HasMaxLength(20);
+
+                // Заголовок: обязателен, до 100 символов
+                entity.Property(post => post.Title).IsRequired().HasMaxLength(100);
+
+                // Текст поста: обязателен, до 500 символов
+                entity.Property(post => post.PostContent).IsRequired().HasMaxLength(500);
+
+                // Где потеряли / нашли: обязательно, до 200 символов
+                entity.Property(post => post.Location).IsRequired().HasMaxLength(200);
+
+                // Где сейчас лежит найденная вещь (необязательно)
+                entity.Property(post => post.StorageLocation).HasMaxLength(200);
+
+                // Ссылка на картинку (необязательно)
+                entity.Property(post => post.ImageUrl).HasMaxLength(500);
+
+                entity.Property(post => post.LostOrFoundAt).IsRequired();
+                entity.Property(post => post.CreatedAt).IsRequired();
+
+                // Индекс для быстрого поиска по типу и статусу (например, все активные "найденные")
+                entity.HasIndex(post => new { post.Type, post.Status });
             });
         }
     }
