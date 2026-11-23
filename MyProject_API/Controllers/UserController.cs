@@ -19,6 +19,10 @@ namespace MAI_Losts_API.Controllers
         Email
     }
 
+    public class CodeAttempts
+    {
+        public int Count { get; set; }
+    }
 
     [ApiController]
     [Route("api/[controller]")]
@@ -77,6 +81,7 @@ namespace MAI_Losts_API.Controllers
         public async Task<ActionResult<object>> Login(string Email, string password)
         {
             Email = Email.Trim().ToLowerInvariant();
+            if (!Email.EndsWith("@mai.education")) { return BadRequest("Почта должна содержать доменное имя института МАИ"); }
             var user = await _dbContext.Users
                 .Where(u => u.Email == Email)
                 .Select(u => new
@@ -99,24 +104,40 @@ namespace MAI_Losts_API.Controllers
         }
 
         [HttpPost("SendEmail")]
-        public async Task<ActionResult> SendEmail (string Email)
+        public async Task<ActionResult> SendEmail(string Email)
         {
             Email = Email.Trim().ToLowerInvariant();
+            if (!Email.EndsWith("@mai.education")) { return BadRequest("Почта должна содержать доменное имя института МАИ"); }
+            bool exist = _cache.TryGetValue("Email-Code KD" + Email, out bool? value);
+            if (exist)
+            {
+                return StatusCode(429, "Вы слишком быстро высылаете сообщения, попробуйте через 30 секунд");
+            }
+
             var user = await _dbContext.Users.AnyAsync(u => u.Email == Email);
             if (!user) { return BadRequest("несуществует пользователя с таким имейлом"); }
             string code = (RandomNumberGenerator.GetInt32(0, 1000000)).ToString("D6");
-            _cache.Set("Email-Code" + Email, code, TimeSpan.FromMinutes(5));
             var message = new MimeMessage();
             message.From.Add(new MailboxAddress("MAI Losts", _config["Smtp:User"]));
             message.To.Add(new MailboxAddress("", Email));
             message.Subject = "Код подтверждения";
             message.Body = new TextPart("plain") { Text = $"ваш код подтверждения: {code}" };
 
+            try
+            {
             using var client = new SmtpClient();
             await client.ConnectAsync("smtp.yandex.ru", 465, SecureSocketOptions.SslOnConnect);
             await client.AuthenticateAsync(_config["Smtp:User"], _config["Smtp:Password"]);
             await client.SendAsync(message);
             await client.DisconnectAsync(true);
+            }
+            catch (SmtpCommandException) { return BadRequest("неудалось отправить письмо на этот адрес, проверьте почту"); }
+            catch (Exception) { return StatusCode(503, "Сервис временно недоступен"); }
+
+
+            _cache.Set("Email-Code KD" + Email, true, TimeSpan.FromSeconds(30));
+            _cache.Set("Email-Code" + Email, code, TimeSpan.FromMinutes(5));
+
             return Ok();
         }
 
@@ -124,10 +145,21 @@ namespace MAI_Losts_API.Controllers
         public async Task<ActionResult> CheckCode(string Email, string code)
         {
             Email = Email.Trim().ToLowerInvariant();
+            if (!Email.EndsWith("@mai.education")) { return BadRequest("Почта должна содержать доменное имя института МАИ"); }
+            if (code.Length != 6 || !code.All(char.IsAsciiDigit)) { return BadRequest("Код должен состоять из 6 чисел"); }
+            bool found_att = _cache.TryGetValue("Email-Code info" + Email, out CodeAttempts? attempts);
             bool found = _cache.TryGetValue("Email-Code" + Email, out string? savedCode);
+            bool created_q = false;
+
             if (!found) { return BadRequest("срок действия кода истёк"); }
-            if (savedCode != code) { return BadRequest("неверный код"); }
+            else if (!found_att) { attempts = new CodeAttempts { Count = 0 }; _cache.Set("Email-Code info" + Email, attempts, TimeSpan.FromMinutes(5)); created_q = true; }
+            if (found_att || (created_q == true))
+            {   
+                if (attempts.Count >= 5) { return BadRequest($"вы уже изчерпали все свои попытки"); }
+                if (savedCode != code) { attempts.Count++; return BadRequest($"неверный код, у ваc осталось {5 - attempts.Count}"); }
+            }
             _cache.Remove("Email-Code" + Email);
+            _cache.Remove("Email-Code info" + Email);
             return Ok();
         }
         //      vvvvv методы получения vvvvv
@@ -139,7 +171,6 @@ namespace MAI_Losts_API.Controllers
                 {
                     u.UserId,
                     u.UserName,
-                    u.Email,
                     u.Role,
                     u.CreatedAt
                 }).ToListAsync();
@@ -169,10 +200,7 @@ namespace MAI_Losts_API.Controllers
         {
             var user = await _dbContext.Users
                 .AnyAsync(u => u.UserId == id);
-            if (!user)
-            {
-                return NotFound($"пользователь с айди {id} не найден");
-            }
+            if (!user) { return NotFound($"пользователь с айди {id} не найден"); }
             var posts = await _dbContext.Posts
                 .Where(p => p.PostedUserId == id)
                 .Select(p => new
@@ -203,14 +231,6 @@ namespace MAI_Losts_API.Controllers
             _dbContext.Users.Remove(user);
             await _dbContext.SaveChangesAsync();
             return Ok($"юзер с айди {id} успешно удалён");
-        }
-        [HttpDelete("DeleteAllUsers")]
-        public async Task<IActionResult> DeleteAllUsers()
-        {
-            var AllUsers = await _dbContext.Users.ToListAsync();
-            _dbContext.RemoveRange(AllUsers);
-            await _dbContext.SaveChangesAsync();
-            return Ok("Все юзеры удалены");
         }
         // vvvvv методы изменения данных vvvvv
         [HttpPut("UpdateUsername")]

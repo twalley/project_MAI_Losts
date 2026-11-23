@@ -61,7 +61,7 @@ namespace MAI_Losts_Infrastructure.Data
                 entity.Property(post => post.Title).IsRequired().HasMaxLength(100);
 
                 // Текст поста: обязателен, до 500 символов
-                entity.Property(post => post.PostContent).IsRequired().HasMaxLength(500);
+                entity.Property(post => post.PostContent).IsRequired().HasMaxLength(2000);
 
                 // Где потеряли / нашли: обязательно, до 200 символов
                 entity.Property(post => post.Location).IsRequired().HasMaxLength(200);

@@ -52,8 +52,8 @@ namespace MAI_Losts_Infrastructure.Migrations
 
                     b.Property<string>("PostContent")
                         .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<int>("PostedUserId")
                         .HasColumnType("int");

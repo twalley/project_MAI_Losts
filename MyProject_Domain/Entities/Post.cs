@@ -12,7 +12,7 @@ namespace MAI_Losts_Domain.Entities
         Documents,
         Keys,
         Clothes,
-        Bags,
+        Accessories,
         Other }
     public class Post
     {
