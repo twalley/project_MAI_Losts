@@ -1,0 +1,26 @@
+# Run behind an HTTPS reverse proxy; the application port remains local.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__Provider: Sqlite
+      DataDirectory: /data
+      ReverseProxy__KnownProxies__0: ${TRUSTED_PROXY_IP:?Fill the reverse proxy IP in .env}
+      Mail__Delivery: Smtp
+      Smtp__Host: ${SMTP_HOST:?Fill SMTP_HOST in .env}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__UseSsl: ${SMTP_USE_SSL:-false}
+      Smtp__User: ${SMTP_USER:?Fill SMTP_USER in .env}
+      Smtp__From: ${SMTP_FROM:?Fill SMTP_FROM in .env}
+      Smtp__Password: ${SMTP_PASSWORD:?Fill SMTP_PASSWORD in .env}
+      Legal__AdminName: ${MAI_ADMIN_NAME:?Fill MAI_ADMIN_NAME in .env}
+      Legal__Contact: ${MAI_CONTACT:?Fill MAI_CONTACT in .env}
+      AdminEmails__0: ${MAI_ADMIN_EMAIL:?Fill MAI_ADMIN_EMAIL in .env}
+    volumes:
+      - mai-data:/data
+volumes:
+  mai-data:

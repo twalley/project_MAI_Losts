@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="MyProject_API/MAI_Losts_API.csproj" Id="895279eb-32c2-4866-abbe-d5b68a86ec38" />
+  <Project Path="MyProject_Domain/MAI_Losts_Domain.csproj" Id="9ab92673-a0e6-47b6-b593-97c42e24f5c8" />
+  <Project Path="MyProject_Infrastructure/MAI_Losts_Infrastructure.csproj" Id="25365f8c-9aed-4581-9505-771c9c62f672" />
+</Solution>
