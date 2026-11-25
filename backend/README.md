@@ -5,13 +5,13 @@ ASP.NET Core 10, EF Core 10, SQL Server из исходного репозито
 ## Самый простой запуск на компьютере
 
 1. Установить [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0)
-2. В терминале перейти в эту папку и выполнить:
+2. После клонирования собрать фронтенд по инструкции ниже или из `backend/` выполнить:
 
 ```bash
-./run-local.sh
+MAI_FRONTEND_PATH=../frontend ./run-local.sh --rebuild-frontend
 ```
 
-Открыть **http://127.0.0.1:5080**. Остановка — Ctrl+C. Фронтенд уже собран в `MyProject_API/wwwroot`, Node.js для этого запуска не нужен
+Открыть **http://127.0.0.1:5080**. Остановка — Ctrl+C. После первой сборки для повторного запуска достаточно `./run-local.sh`
 
 При локальной регистрации указать адрес `@mai.education` → ввести случайный код, показанный с пометкой «Локальная проверка» → создать пароль и принять соглашение. Письма в этом режиме не отправляются. В дальнейшем вход — по почте и паролю
 
@@ -53,10 +53,10 @@ docker compose exec app dotnet MAI_Losts_API.dll --grant-admin student@mai.educa
 
 ## После изменения фронтенда
 
-Исходники фронтенда лежат отдельно в соседней папке `poteryashki-frontend`. Нужны Node.js 22.16+ и Python 3
+Исходники фронтенда лежат в соседней папке `frontend/`. Нужны Node.js 22.16+ и Python 3
 
 ```bash
-./run-local.sh --rebuild-frontend
+MAI_FRONTEND_PATH=../frontend ./run-local.sh --rebuild-frontend
 ```
 
 Если папка названа иначе:
@@ -71,7 +71,7 @@ MAI_FRONTEND_PATH=/полный/путь/к/фронтенду ./run-local.sh --
 
 Понадобятся сервер с Docker/.NET, домен с HTTPS и SMTP отправителя. SMTP — настройки почтового сервера, через который приложение отправляет коды; это отдельная почта отправителя, а не пароль студента
 
-1. Скопировать `.env.example` в `.env` и заполнить SMTP, имя администратора, контакт и адрес будущего модератора
+1. При первом развёртывании создать `.env` из `.env.example` и заполнить SMTP и адрес прокси. При обновлении действующего сайта перенести из примера только `MAI_ADMIN_NAME`, `MAI_CONTACT` и `MAI_ADMIN_EMAIL` в существующий `.env`, чтобы сохранить настройки почты и прокси
 2. Настроить HTTPS reverse proxy к `127.0.0.1:5080`; он должен передавать `X-Forwarded-Proto: https`. В `.env` указать `TRUSTED_PROXY_IP` — IP этого прокси, видимый контейнером (при размещении его определяет администратор сервера). Произвольным внешним заголовкам сервер не доверяет
 3. Запустить `docker compose -f compose.production.yaml up --build -d`
 4. Проверить доставку письма на реальную почту МАИ и регистрацию с другого устройства
@@ -80,20 +80,27 @@ MAI_FRONTEND_PATH=/полный/путь/к/фронтенду ./run-local.sh --
 
 Production использует защищённые HttpOnly cookies: через обычный HTTP вход работать не должен. Самый простой вариант размещения — фронтенд и API с одного домена, как в этой сборке. Текущий статический хостинг прежнего сайта .NET не запускает
 
-Перед публичным запуском заполнить `Legal:AdminName` и `Legal:Contact`, согласовать текст `MyProject_API/Legal/terms.txt`. Пока реквизиты пустые, соглашение явно помечено тестовым. Изменение текста/реквизитов создаёт новую версию; пользователю нужно принять её перед дальнейшими действиями. Принятые тексты архивируются в `data/legal`
+Сайт загружает соглашение из `MyProject_API/Legal/terms.txt`. После развёртывания проверьте `/api/Legal/Terms`: должно быть `isDraft: false` и `contact: vssycheva@mai.education`. Изменение текста или реквизитов создаёт новую версию. Пользователи принимают её повторно, прежние редакции сохраняются в `data/legal`
+
+Если аккаунт `vssycheva@mai.education` уже зарегистрирован и подтверждён, назначьте модератора в работающем production-контейнере:
+
+```bash
+docker compose -f compose.production.yaml exec app dotnet MAI_Losts_API.dll --grant-admin vssycheva@mai.education
+```
 
 ## Если получили исходники через Git
 
-Скомпилированная `MyProject_API/wwwroot` не хранится в Git. Из ZIP она уже готова; после чистого клонирования перед первым запуском Docker собрать её:
+Скомпилированная `backend/MyProject_API/wwwroot` не хранится в Git. Чтобы собрать её из корня репозитория перед запуском Docker:
 
 ```bash
-cd ../poteryashki-frontend
+cd frontend
 npm ci
 VITE_API_BASE_URL= npm run build
-cd ../poteryashki-backend
-python3 scripts/copy-frontend.py ../poteryashki-frontend/dist
-docker compose up --build
+cd ../backend
+python3 scripts/copy-frontend.py ../frontend/dist
 ```
+
+Для локальной проверки выполнить `docker compose up --build`. Для обновления публичного сайта использовать команду из раздела «Настоящие письма и общая ссылка» в текущем Compose-проекте с его томом данных
 
 ## Существующая SQL Server-база
 
