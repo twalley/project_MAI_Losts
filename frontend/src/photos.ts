@@ -1,71 +1,84 @@
 export const PHOTO_LIMITS = {
   count: 5,
   bytes: 5 * 1024 * 1024,
-  types: ["image/jpeg", "image/png", "image/webp"],
-  accept: ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp",
+  accept: ".jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif",
 } as const;
 
 export type SelectedPhoto = { preview: string; file?: File };
 
-export function validatePhotoFiles(files: File[], existingCount = 0): void {
-  if (existingCount + files.length > PHOTO_LIMITS.count)
-    throw new Error("К объявлению можно прикрепить максимум 5 фотографий");
-  for (const file of files) {
-    const extension = file.name.split(".").at(-1)?.toLowerCase();
-    const expected =
-      extension === "jpg" || extension === "jpeg"
-        ? "image/jpeg"
-        : extension === "png"
-          ? "image/png"
-          : extension === "webp"
-            ? "image/webp"
-            : "";
-    if (!expected || (file.type && file.type !== expected))
-      throw new Error(
-        `«${file.name}»: выберите фото в формате JPG, PNG или WebP`,
-      );
-    if (file.size === 0 || file.size > PHOTO_LIMITS.bytes)
-      throw new Error(`«${file.name}»: размер фото должен быть не больше 5 МБ`);
-  }
+const MAX_DIMENSION = 1600;
+// Leave room for the announcement fields and multipart headers in a 1 MiB request.
+const UPLOAD_BYTES_PER_PHOTO = 192 * 1024;
+
+function encode(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob?.size) resolve(blob);
+      else reject(new Error("Браузер не смог подготовить фотографию"));
+    }, type, 0.85);
+  });
 }
 
-// The server receives the original files; smaller previews serve the local prototype.
-export function photoFilesToFormData(files: File[]): FormData {
-  if (!files.length) throw new Error("Выберите фотографии для загрузки");
-  validatePhotoFiles(files);
-  const body = new FormData();
-  files.forEach((file) => body.append("files", file, file.name));
-  return body;
+function readPreview(photo: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Не удалось создать превью фотографии"));
+    reader.readAsDataURL(photo);
+  });
 }
 
 export async function preparePhoto(file: File): Promise<SelectedPhoto> {
-  let bitmap: ImageBitmap;
+  if (!file.size) throw new Error(`«${file.name}»: файл пуст. Выберите фото ещё раз`);
+  if (file.size > PHOTO_LIMITS.bytes)
+    throw new Error(`«${file.name}»: размер файла превышает 5 МБ`);
+
+  const extension = file.name.split(".").at(-1)?.toLowerCase();
+  const heic = /^(heic|heif)$/.test(extension || "") || /^image\/hei[cf]$/.test(file.type);
+  const standard = /^(jpe?g|png|webp)$/.test(extension || "") ||
+    /^image\/(jpe?g|png|webp)$/.test(file.type);
+  if (!standard && !heic)
+    throw new Error(`«${file.name}»: выберите JPG, PNG, WebP или HEIC`);
+
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  const canvas = document.createElement("canvas");
   try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    throw new Error(
-      `Не удалось открыть «${file.name}». Выберите другое изображение`,
-    );
-  }
-  try {
-    const scale = Math.min(1, 1100 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error(
+        heic
+          ? `Не удалось открыть «${file.name}» в этом браузере. Сохраните фото как JPG и попробуйте снова`
+          : `Не удалось открыть «${file.name}». Выберите другое изображение`,
+      ));
+      image.src = url;
+    });
+
+    const type = heic || file.type === "image/jpeg" || /^jpe?g$/.test(extension || "")
+      ? "image/jpeg"
+      : "image/webp";
+    const longestSide = Math.max(image.naturalWidth, image.naturalHeight);
+    let scale = Math.min(1, MAX_DIMENSION / longestSide);
+    let blob: Blob;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Браузер не смог подготовить фотографию");
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    let preview = canvas.toDataURL("image/webp", 0.78);
-    for (
-      let quality = 0.65;
-      preview.length > 260000 && quality >= 0.35;
-      quality -= 0.15
-    )
-      preview = canvas.toDataURL("image/webp", quality);
-    if (preview.length > 500000)
-      throw new Error(`«${file.name}»: выберите фотографию меньшего размера`);
-    return { file, preview };
+    do {
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      blob = await encode(canvas, type);
+      if (blob.size <= UPLOAD_BYTES_PER_PHOTO) break;
+      scale *= Math.min(0.85, Math.sqrt(UPLOAD_BYTES_PER_PHOTO / blob.size) * 0.95);
+    } while (canvas.width > 1 || canvas.height > 1);
+
+    const format = blob.type === "image/jpeg" ? "jpg" : blob.type.split("/")[1];
+    const basename = file.name.replace(/\.[^.]+$/, "") || "photo";
+    return {
+      file: new File([blob], `${basename}.${format}`, { type: blob.type }),
+      preview: await readPreview(blob),
+    };
   } finally {
-    bitmap.close();
+    URL.revokeObjectURL(url);
+    canvas.width = canvas.height = 1;
   }
 }

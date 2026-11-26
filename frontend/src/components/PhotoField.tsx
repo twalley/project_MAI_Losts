@@ -3,7 +3,6 @@ import { ImagePlus, Trash2 } from "lucide-react";
 import {
   PHOTO_LIMITS,
   preparePhoto,
-  validatePhotoFiles,
   type SelectedPhoto,
 } from "../photos";
 
@@ -24,19 +23,26 @@ export function PhotoField({
     const files = Array.from(event.currentTarget.files || []);
     event.currentTarget.value = "";
     if (!files.length || preparing) return;
+    if (photos.length + files.length > PHOTO_LIMITS.count) {
+      setError("К объявлению можно прикрепить максимум 5 фотографий");
+      return;
+    }
+    setError("");
+    setPreparing(true);
+    onBusy(true);
     try {
-      validatePhotoFiles(files, photos.length);
-      setError("");
-      setPreparing(true);
-      onBusy(true);
       // Sequential decoding avoids holding five full-resolution images in memory.
       const prepared: SelectedPhoto[] = [];
-      for (const file of files) prepared.push(await preparePhoto(file));
-      onChange([...photos, ...prepared]);
-    } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Не удалось добавить фото",
-      );
+      const errors: string[] = [];
+      for (const file of files) {
+        try {
+          prepared.push(await preparePhoto(file));
+        } catch (error) {
+          errors.push(error instanceof Error ? error.message : `Не удалось добавить «${file.name}»`);
+        }
+      }
+      if (prepared.length) onChange([...photos, ...prepared]);
+      setError(errors.join(" · "));
     } finally {
       setPreparing(false);
       onBusy(false);
@@ -46,12 +52,12 @@ export function PhotoField({
     <fieldset className="photo-field span-two" disabled={disabled || preparing}>
       <legend>
         Фотографии{" "}
-        <span className="photo-field-count">{photos.length} / 5</span>
+        <span className="photo-field-count">{photos.length} / {PHOTO_LIMITS.count}</span>
         <span className="optional">необязательно</span>
       </legend>
       <p className="photo-field-help" id="photo-format-help">
         Можно добавить от 1 до 5 фотографий или оставить объявление без фото.
-        JPG, PNG или WebP, до 5 МБ каждая
+        JPG, PNG, WebP или HEIC, до 5 МБ на файл
       </p>
       {photos.length > 0 && (
         <div className="photo-selection">
@@ -76,7 +82,7 @@ export function PhotoField({
           ))}
         </div>
       )}
-      {photos.length < 5 && (
+      {photos.length < PHOTO_LIMITS.count && (
         <label className="photo-picker">
           <ImagePlus size={25} />
           <span>

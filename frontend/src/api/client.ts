@@ -172,6 +172,12 @@ export function createApiClient(
         0,
       );
     }
+    if (response.status === 413 && body instanceof FormData) {
+      throw new ApiError(
+        "Сервер отклонил общий размер загрузки. Попробуйте прикрепить меньше фотографий",
+        response.status,
+      );
+    }
     const text = await response.text();
     let value: unknown;
     try {
