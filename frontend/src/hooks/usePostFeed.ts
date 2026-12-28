@@ -37,7 +37,6 @@ export function usePostFeed(
     busy.current = enabled;
     setLoading(enabled);
     if (!enabled) return () => current.abort();
-    // Debounce typing and cancel the previous query when filters change.
     const timer = window.setTimeout(async () => {
       try {
         const [page, counts] = await Promise.all([

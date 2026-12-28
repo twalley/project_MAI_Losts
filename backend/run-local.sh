@@ -2,15 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# The temporary SDK is a fallback for the current computer, not a shipped dependency.
 if ! command -v dotnet >/dev/null 2>&1; then
-  if [[ -x /private/tmp/mai-dotnet/dotnet ]]; then
-    export DOTNET_ROOT=/private/tmp/mai-dotnet
-    export PATH="$DOTNET_ROOT:$PATH"
-  else
-    echo "Установите .NET SDK 10: https://dotnet.microsoft.com/download/dotnet/10.0"
-    exit 1
-  fi
+  echo "Установите .NET SDK 10: https://dotnet.microsoft.com/download/dotnet/10.0"
+  exit 1
 fi
 if [[ "$(dotnet --version)" != 10.* ]]; then
   echo "Нужен .NET SDK 10"
@@ -27,7 +21,7 @@ if [[ $# -eq 2 && "$1" == "--grant-admin" ]]; then
 fi
 
 if [[ "${1:-}" == "--rebuild-frontend" ]]; then
-  frontend="${MAI_FRONTEND_PATH:-../poteryashki-frontend}"
+  frontend="${MAI_FRONTEND_PATH:-../frontend}"
   if [[ ! -f "$frontend/package.json" ]]; then
     echo "Не найдена папка фронтенда. Укажите MAI_FRONTEND_PATH"
     exit 1

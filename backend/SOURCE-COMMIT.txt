@@ -1,6 +1,0 @@
-Repository: https://github.com/twalley/project_MAI_Losts
-Branch: main
-Commit: 5b6919b3f0b3bccc68a5555961e6459d3b634169
-Previous upstream base: a8557158c1c03c7e6fc7772e4b4fcfefc7d17175
-Integrated: 2026-11-24
-Details: INTEGRATION-2026-11-24.md

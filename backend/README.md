@@ -1,14 +1,13 @@
 # Потеряшки МАИ — сервер
 
-ASP.NET Core 10, EF Core 10, SQL Server из исходного репозитория. Для локального запуска добавлена SQLite. Актуальная основа: main, `5b6919b`. Подробности объединения — `INTEGRATION-2026-11-24.md`, точный источник — `SOURCE-COMMIT.txt`
+Сервер на ASP.NET Core 10 и EF Core 10. Поддерживаются SQLite и SQL Server. Конфигурация Docker использует SQLite.
 
 ## Самый простой запуск на компьютере
 
-1. Установить [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0)
-2. После клонирования собрать фронтенд по инструкции ниже или из `backend/` выполнить:
+Для запуска нужны .NET SDK 10, Node.js 22.16+ и Python 3. Из папки `backend/` выполните команду ниже. [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0)
 
 ```bash
-MAI_FRONTEND_PATH=../frontend ./run-local.sh --rebuild-frontend
+./run-local.sh --rebuild-frontend
 ```
 
 Открыть **http://127.0.0.1:5080**. Остановка — Ctrl+C. После первой сборки для повторного запуска достаточно `./run-local.sh`
@@ -19,7 +18,7 @@ MAI_FRONTEND_PATH=../frontend ./run-local.sh --rebuild-frontend
 
 ## Запуск через Docker
 
-Нужен запущенный Docker Desktop / Docker Engine с Compose. Первый запуск скачивает образы и зависимости и может занять несколько минут
+Установите Docker с Compose и соберите фронтенд по разделу «Сборка фронтенда для Docker». Затем из папки `backend/` запустите контейнеры.
 
 ```bash
 docker compose up --build
@@ -51,12 +50,12 @@ docker compose exec app dotnet MAI_Losts_API.dll --grant-admin student@mai.educa
 
 Альтернатива для первой регистрации: до запуска указать свой адрес в `MAI_ADMIN_EMAIL` файла `.env` для Docker или в переменной `AdminEmails__0` для .NET. Изменение списка не повышает роль уже существующих аккаунтов — для них использовать команду выше
 
-## После изменения фронтенда
+## Пересборка фронтенда при локальном запуске
 
 Исходники фронтенда лежат в соседней папке `frontend/`. Нужны Node.js 22.16+ и Python 3
 
 ```bash
-MAI_FRONTEND_PATH=../frontend ./run-local.sh --rebuild-frontend
+./run-local.sh --rebuild-frontend
 ```
 
 Если папка названа иначе:
@@ -65,20 +64,20 @@ MAI_FRONTEND_PATH=../frontend ./run-local.sh --rebuild-frontend
 MAI_FRONTEND_PATH=/полный/путь/к/фронтенду ./run-local.sh --rebuild-frontend
 ```
 
-После пересборки Docker заново выполнить `docker compose up --build`. Сам по себе `docker compose restart` новый код не собирает
+Для обновления Docker-сборки соберите фронтенд отдельно по разделу «Сборка фронтенда для Docker» и повторите `docker compose up --build`.
 
-## Настоящие письма и общая ссылка
+## Развёртывание сайта
 
 Понадобятся сервер с Docker/.NET, домен с HTTPS и SMTP отправителя. SMTP — настройки почтового сервера, через который приложение отправляет коды; это отдельная почта отправителя, а не пароль студента
 
-1. При первом развёртывании создать `.env` из `.env.example` и заполнить SMTP и адрес прокси. При обновлении действующего сайта перенести из примера только `MAI_ADMIN_NAME`, `MAI_CONTACT` и `MAI_ADMIN_EMAIL` в существующий `.env`, чтобы сохранить настройки почты и прокси
+1. При первом развёртывании создать `.env` из `.env.example` и заполнить параметры SMTP, прокси и администратора. Для обновления использовать существующие настройки окружения и том данных.
 2. Настроить HTTPS reverse proxy к `127.0.0.1:5080`; он должен передавать `X-Forwarded-Proto: https`. В `.env` указать `TRUSTED_PROXY_IP` — IP этого прокси, видимый контейнером (при размещении его определяет администратор сервера). Произвольным внешним заголовкам сервер не доверяет
-3. Запустить `docker compose -f compose.production.yaml up --build -d`
+3. Собрать фронтенд по разделу «Сборка фронтенда для Docker» и из папки `backend/` выполнить `docker compose -f compose.production.yaml up --build -d`.
 4. Проверить доставку письма на реальную почту МАИ и регистрацию с другого устройства
 
 `SMTP_USE_SSL=false` означает обязательный STARTTLS (обычно порт 587), `true` — TLS при соединении (обычно 465). Указывать параметры своего провайдера. Секреты хранить только на сервере, не в Git и не в `VITE_*`
 
-Production использует защищённые HttpOnly cookies: через обычный HTTP вход работать не должен. Самый простой вариант размещения — фронтенд и API с одного домена, как в этой сборке. Текущий статический хостинг прежнего сайта .NET не запускает
+На сервере с HTTPS фронтенд и API по умолчанию работают на одном домене. Для отдельного домена фронтенда укажите его в `Cors__Origins__0` в окружении .NET.
 
 Сайт загружает соглашение из `MyProject_API/Legal/terms.txt`. После развёртывания проверьте `/api/Legal/Terms`: должно быть `isDraft: false` и `contact: vssycheva@mai.education`. Изменение текста или реквизитов создаёт новую версию. Пользователи принимают её повторно, прежние редакции сохраняются в `data/legal`
 
@@ -88,7 +87,7 @@ Production использует защищённые HttpOnly cookies: чере�
 docker compose -f compose.production.yaml exec app dotnet MAI_Losts_API.dll --grant-admin vssycheva@mai.education
 ```
 
-## Если получили исходники через Git
+## Сборка фронтенда для Docker
 
 Скомпилированная `backend/MyProject_API/wwwroot` не хранится в Git. Чтобы собрать её из корня репозитория перед запуском Docker:
 
@@ -100,7 +99,7 @@ cd ../backend
 python3 scripts/copy-frontend.py ../frontend/dist
 ```
 
-Для локальной проверки выполнить `docker compose up --build`. Для обновления публичного сайта использовать команду из раздела «Настоящие письма и общая ссылка» в текущем Compose-проекте с его томом данных
+После сборки выполните команду Compose из раздела «Запуск через Docker» или «Развёртывание сайта».
 
 ## Существующая SQL Server-база
 
@@ -122,12 +121,12 @@ dotnet build MyProject_API --configuration Release
 
 Уведомления о совпадениях, сообщения по email/Telegram и напоминания не реализованы: в интерфейсе стоит «Планируется»
 
-## Обновлённый контракт объявлений
+## API объявлений
 
 `GET /api/Post/GetPosts` возвращает `{total, page, pageSize, items}`. Страницы начинаются с 1, размер — 1–50
 
 Параметры бэкендера: `UserId`, `location`, `type`, `status`, `category`, `FoundAt`, `search`, `period=all|today|week|month`, `type_sort=decrease|increase`, `Page`, `PageSize`. Дополнительно: `building`, `floor=0..7`, `scope=public|mine|saved`; личные разделы требуют входа и принятого соглашения
 
-`GET /api/Post/Stats` выдаёт счётчики выбранного раздела, `GET /api/Post/Matches?id=...` — до трёх похожих объявлений. Enum в JSON — camelCase, описание — 20–2000 символов. Названия `/api/User/SendEmail`, `CheckCode`, `CreateUser`, `Login`, `UpdatePassword` работают через единую защищённую авторизацию; тела запросов — в отчёте об объединении и Swagger
+`GET /api/Post/Stats` выдаёт счётчики выбранного раздела, `GET /api/Post/Matches?id=...` — до трёх похожих объявлений. Enum в JSON — camelCase, описание — 20–2000 символов. Названия `/api/User/SendEmail`, `CheckCode`, `CreateUser`, `Login`, `UpdatePassword` работают через единую защищённую авторизацию. Форматы запросов описаны в Swagger
 
 Для полного набора API-проверок использовать `tests/upstream_integration.py`; он запускает и прежние проверки
