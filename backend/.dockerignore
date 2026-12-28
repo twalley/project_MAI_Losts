@@ -1,0 +1,14 @@
+**/bin
+**/obj
+.git
+.vs
+.idea
+.vscode
+data
+.env
+*.env
+*.zip
+**/*.pfx
+**/appsettings.*.Local.json
+**/secrets.json
+tests

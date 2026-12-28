@@ -1,0 +1,30 @@
+# Local development only: both published ports are bound to this computer.
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:5080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Database__Provider: Sqlite
+      DataDirectory: /data
+      Mail__Delivery: Smtp
+      Smtp__Host: mailpit
+      Smtp__Port: "1025"
+      Smtp__From: no-reply@mai.local
+      Smtp__User: ""
+      Smtp__Password: ""
+      Smtp__AllowUnencryptedDevelopment: "true"
+      AdminEmails__0: ${MAI_ADMIN_EMAIL:-}
+      Legal__AdminName: ${MAI_ADMIN_NAME:-}
+      Legal__Contact: ${MAI_CONTACT:-}
+    volumes:
+      - mai-data:/data
+    depends_on:
+      - mailpit
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "127.0.0.1:8025:8025"
+volumes:
+  mai-data:
